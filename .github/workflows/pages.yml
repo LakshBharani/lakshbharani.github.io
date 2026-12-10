@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - name: Check pages and assets
+      - name: Check pages and interactions
         run: |
           python3 check.py
           node flight.test.mjs

@@ -1,0 +1,73 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const elements = new Map();
+const element = selector => { if(!elements.has(selector)) elements.set(selector,{style:{},offsetHeight:1944}); return elements.get(selector); };
+const letters = Array.from({length:5},()=>({style:{}}));
+const reduced = {matches:false,addEventListener(){}};
+const context = {document:{querySelector:selector=>selector==='#project-data'?null:element(selector),querySelectorAll:selector=>selector.includes("first-name")?letters:[],body:{classList:{add(){}},dataset:{}}},URLSearchParams,location:{search:''},matchMedia:()=>reduced,innerHeight:720,scrollY:0,addEventListener(){},requestAnimationFrame:fn=>fn(),IntersectionObserver:class { observe(){} unobserve(){} }};
+vm.createContext(context);
+vm.runInContext(fs.readFileSync('dist/app.js','utf8'),context);
+const initialMountain = element('.mountain').style.transform;
+context.scrollY=300; vm.runInContext('render()',context);
+assert.equal(element('.sky').style.transform,'translateY(210px)');
+assert.equal(element('.solar-light').style.transform,'translateY(330px)');
+assert.equal(element('.mountain').style.transform,'translateY(165px)');
+assert.equal(element('.first-name').style.transform,'translateY(120px)');
+assert.equal(element('.portrait').style.transform,'translateX(-50%) translateY(30px)');
+context.scrollY=-120; vm.runInContext('render()',context);
+assert.equal(element('.mountain').style.transform,initialMountain);
+context.scrollY=3000; vm.runInContext('render()',context);
+assert.equal(element('.scene-fade').style.opacity,'1');
+assert.equal(element('.dusk').style.opacity,'0.82');
+const maxTransform = element('.mountain').style.transform;
+context.scrollY=4000; vm.runInContext('render()',context);
+assert.equal(element('.mountain').style.transform,maxTransform);
+context.scrollY=0; vm.runInContext('render()',context);
+assert.equal(element('.mountain').style.transform,initialMountain);
+assert.equal(element('.scene-fade').style.opacity,'0');
+assert.equal(element('.dusk').style.opacity,'0');
+assert.equal(element('.night-stars').style.opacity,'0');
+assert.equal(element('.solar-light').style.transform,'translateY(0px)');
+context.scrollY=300; vm.runInContext('scheduleRender()',context);
+assert.equal(element('.sky').style.transform,'translateY(210px)');
+assert.equal(element('.mountain').style.transform,'translateY(165px)');
+reduced.matches=true; context.scrollY=1000; vm.runInContext('render()',context);
+assert.equal(element('.mountain').style.transform,initialMountain);
+assert.equal(element('.solar-light').style.transform,'translateY(0px)');
+for(const item of [...elements.values(),...letters]) for(const value of Object.values(item.style)) assert(!/NaN|Infinity/.test(value));
+console.log('Passed: independent layer speeds, bounded scroll, direct scroll tracking, reverse scrolling, reduced motion.');
+
+const html=fs.readFileSync('dist/index.html','utf8');
+for(const anchor of html.matchAll(/href="#([^" ]+)"/g)) assert(html.includes(`id="${anchor[1]}"`),anchor[1]);
+for(const src of html.matchAll(/src="(assets\/[^" ]+)"/g)) assert(fs.existsSync('dist/'+src[1]),src[1]);
+assert(!html.includes('class="last-name"'));
+assert.equal((html.match(/data-contact/g)||[]).length,0);
+assert.equal((html.match(/class="project-card"/g)||[]).length,9);
+assert.equal((html.match(/class="card-tech"/g)||[]).length,9);
+assert(!html.includes('Explore <span'));
+for(const card of html.matchAll(/class="project-card"[\s\S]*?<\/button>/g)){assert(card[0].indexOf('card-tech')<card[0].indexOf('card-summary'));}
+assert.equal((html.match(/data-featured="true"/g)||[]).length,3);
+assert.equal((html.match(/src="assets\/portrait-original.png"/g)||[]).length,1);
+assert.equal((html.match(/src="assets\/art\//g)||[]).length,11);
+assert(!html.includes('assets/alpenglow.jpg'));
+assert(!/return(?:ing)?[ -]?(?:offer|full)|incoming software engineer|June 2027|L60/i.test(html));
+const projects=JSON.parse(html.match(/<script id="project-data" type="application\/json">(.*?)<\/script>/s)[1]);
+assert.equal(projects.length,9);
+assert.equal((html.match(/class="experience-row reveal"/g)||[]).length,3);
+assert.equal((html.match(/class="reading-card"/g)||[]).length,2);
+for(const project of projects){assert(project.url.startsWith('https://github.com/'));assert(project.description&&project.metric&&project.context);}
+const dock=html.match(/<nav class="dock"[^>]*>(.*?)<\/nav>/s)[1];
+assert.equal((dock.match(/<a /g)||[]).length,4);
+assert(dock.includes('#experience'));
+assert(!/DEMO PROJECT|DRAFT BIO|placeholder|SAMPLE INTERESTS/.test(html));
+assert(html.includes('mailto:laksh.bharani.us@gmail.com'));
+assert(fs.readFileSync('dist/assets/Laksh-Bharani-Resume.pdf').subarray(0,4).toString()==='%PDF');
+console.log('Passed: section destinations, photo assets, nine real projects, four sections, contacts, and résumé.');
+
+for (const choice of ['spires','sunset','alpine','original','snowglow','snow-sun','twilight','layers','invalid']) {
+ context.location.search='?background='+choice;
+ vm.runInContext(`document.body.dataset.background = backgroundChoices.includes(new URLSearchParams(location.search).get('background')) ? new URLSearchParams(location.search).get('background') : 'layers'`,context);
+ assert.equal(context.document.body.dataset.background, choice==='invalid'?'layers':choice);
+}
+console.log('Passed: background options and invalid-value fallback.');

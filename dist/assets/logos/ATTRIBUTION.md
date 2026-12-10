@@ -1,0 +1,1 @@
+Toolkit SVG logos are sourced from Simple Icons v16 (https://simpleicons.org/), CC0, except Azure, C#, and Java from Devicon v2.16.0 (https://devicon.dev/), MIT. Logos remain the property of their respective trademark owners. Displayed in monochrome. Technologies are listed in the supplied resumes and existing portfolio projects.
